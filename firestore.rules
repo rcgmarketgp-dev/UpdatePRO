@@ -1,0 +1,645 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'rcgsalesgp@gmail.com' ||
+        request.auth.token.email == 'masoud.xmail@gmail.com'
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 600))
+        && data.role in ['owner', 'editor', 'viewer']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'companyName', 'contactPhone', 'contactAddress',
+          'companyTagline', 'shareCaptionTemplate', 'emailSubjectTemplate',
+          'spreadsheetId', 'spreadsheetName', 'sheetTabName',
+          'driveRootFolderId', 'driveRootFolderName',
+          'autoBackupSchedule', 'lastBackupAt', 'notificationsEnabled',
+          'themeMode', 'colorTheme', 'layoutStyle', 'fontSize', 'density', 'calendar', 'currency',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160))
+        && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 120))
+        && (!('contactAddress' in data) || (data.contactAddress is string && data.contactAddress.size() <= 400))
+        && (!('companyTagline' in data) || (data.companyTagline is string && data.companyTagline.size() <= 300))
+        && (!('shareCaptionTemplate' in data) || (data.shareCaptionTemplate is string && data.shareCaptionTemplate.size() <= 2000))
+        && (!('emailSubjectTemplate' in data) || (data.emailSubjectTemplate is string && data.emailSubjectTemplate.size() <= 250))
+        && (!('spreadsheetId' in data) || (data.spreadsheetId is string && data.spreadsheetId.size() <= 200))
+        && (!('spreadsheetName' in data) || (data.spreadsheetName is string && data.spreadsheetName.size() <= 200))
+        && (!('sheetTabName' in data) || (data.sheetTabName is string && data.sheetTabName.size() <= 120))
+        && (!('driveRootFolderId' in data) || (data.driveRootFolderId is string && data.driveRootFolderId.size() <= 200))
+        && (!('driveRootFolderName' in data) || (data.driveRootFolderName is string && data.driveRootFolderName.size() <= 200))
+        && (!('autoBackupSchedule' in data) || data.autoBackupSchedule in ['off', 'daily', 'weekly'])
+        && (!('lastBackupAt' in data) || (data.lastBackupAt is string && data.lastBackupAt.size() <= 64))
+        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
+        && (!('themeMode' in data) || data.themeMode in ['light', 'dark', 'auto'])
+        && (!('colorTheme' in data) || (data.colorTheme is string && data.colorTheme.size() <= 40))
+        && (!('layoutStyle' in data) || data.layoutStyle in ['sidebar', 'topbar-grid', 'compact-table', 'mobile-tabs'])
+        && (!('fontSize' in data) || data.fontSize in ['sm', 'md', 'lg'])
+        && (!('density' in data) || data.density in ['compact', 'comfortable'])
+        && (!('calendar' in data) || data.calendar in ['jalali', 'gregorian'])
+        && (!('currency' in data) || data.currency in ['toman', 'rial'])
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['uid', 'fields', 'presets', 'statuses', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'fields', 'presets', 'statuses', 'cardDisplayConfig', 'customLogoDataUrl', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.fields is list && data.fields.size() <= 100 && (data.fields.size() == 0 || data.fields[0] is map)
+        && data.presets is list && data.presets.size() <= 50 && (data.presets.size() == 0 || data.presets[0] is map)
+        && data.statuses is list && data.statuses.size() <= 50 && (data.statuses.size() == 0 || data.statuses[0] is map)
+        && (!('cardDisplayConfig' in data) || data.cardDisplayConfig is map)
+        && (!('customLogoDataUrl' in data) || (data.customLogoDataUrl is string && data.customLogoDataUrl.size() <= 250000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMachine(data, machineId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'model', 'brand', 'machineType', 'statusId',
+          'specs', 'photos', 'overhaulLogs', 'documents', 'statusHistory',
+          'notes', 'isDeleted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sheetRowIndex', 'model', 'brand', 'machineType', 'statusId',
+          'specs', 'photos', 'coverPhotoId', 'previewPhotoIds', 'photoDirectoryPath',
+          'photoDirectoryDriveId', 'driveFolderId', 'beforeFolderId', 'afterFolderId',
+          'docsFolderId', 'overhaulLogs', 'documents', 'statusHistory', 'notes',
+          'soldInfo', 'publicShare', 'isDeleted', 'deletedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == machineId
+        && isValidId(data.ownerId)
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 200
+        && data.brand is string && data.brand.size() <= 120
+        && data.machineType is string && data.machineType.size() <= 120
+        && data.statusId is string && data.statusId.size() >= 1 && data.statusId.size() <= 80
+        && data.specs is map && data.specs.size() <= 60
+        && data.photos is list && data.photos.size() <= 80 && (data.photos.size() == 0 || data.photos[0] is map)
+        && data.overhaulLogs is list && data.overhaulLogs.size() <= 100 && (data.overhaulLogs.size() == 0 || data.overhaulLogs[0] is map)
+        && data.documents is list && data.documents.size() <= 50 && (data.documents.size() == 0 || data.documents[0] is map)
+        && data.statusHistory is list && data.statusHistory.size() <= 100 && (data.statusHistory.size() == 0 || data.statusHistory[0] is map)
+        && data.notes is string && data.notes.size() <= 4000
+        && data.isDeleted is bool
+        && (!('sheetRowIndex' in data) || data.sheetRowIndex is number)
+        && (!('coverPhotoId' in data) || (data.coverPhotoId is string && data.coverPhotoId.size() <= 160))
+        && (!('previewPhotoIds' in data) || (data.previewPhotoIds is list && data.previewPhotoIds.size() <= 50 && (data.previewPhotoIds.size() == 0 || data.previewPhotoIds[0] is string)))
+        && (!('photoDirectoryPath' in data) || (data.photoDirectoryPath is string && data.photoDirectoryPath.size() <= 500))
+        && (!('photoDirectoryDriveId' in data) || (data.photoDirectoryDriveId is string && data.photoDirectoryDriveId.size() <= 200))
+        && (!('driveFolderId' in data) || (data.driveFolderId is string && data.driveFolderId.size() <= 200))
+        && (!('beforeFolderId' in data) || (data.beforeFolderId is string && data.beforeFolderId.size() <= 200))
+        && (!('afterFolderId' in data) || (data.afterFolderId is string && data.afterFolderId.size() <= 200))
+        && (!('docsFolderId' in data) || (data.docsFolderId is string && data.docsFolderId.size() <= 200))
+        && (!('soldInfo' in data) || data.soldInfo is map)
+        && (!('publicShare' in data) || data.publicShare is map)
+        && (!('deletedAt' in data) || (data.deletedAt is string && data.deletedAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerLead(data, customerId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'phone', 'interestedMachineIds',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'phone', 'company', 'city',
+          'interestedMachineIds', 'status', 'nextFollowUp', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == customerId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 60
+        && (!('company' in data) || (data.company is string && data.company.size() <= 160))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 100))
+        && data.interestedMachineIds is list && data.interestedMachineIds.size() <= 20
+        && (data.interestedMachineIds.size() == 0 || data.interestedMachineIds[0] is string)
+        && data.status in ['new', 'negotiating', 'quoted', 'won', 'lost']
+        && (!('nextFollowUp' in data) || (data.nextFollowUp is string && data.nextFollowUp.size() <= 40))
+        && data.notes is string && data.notes.size() <= 3000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, reminderId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'machineId', 'title', 'dueDate',
+          'completed', 'priority', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'machineId', 'title', 'dueDate',
+          'completed', 'priority', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == reminderId
+        && isValidId(data.ownerId)
+        && data.machineId is string && data.machineId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 40
+        && data.completed is bool
+        && data.priority in ['low', 'medium', 'high']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBaleSubscriber(data, subId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'chatId', 'firstName', 'fullName',
+          'startedAt', 'hasStartedBot', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'chatId', 'firstName', 'lastName', 'fullName',
+          'username', 'phone', 'startedAt', 'lastMessageAt', 'lastText',
+          'hasStartedBot', 'notes', 'linkedCustomerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == subId
+        && isValidId(data.ownerId)
+        && data.chatId is string && data.chatId.size() >= 1 && data.chatId.size() <= 120
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 160
+        && (!('lastName' in data) || (data.lastName is string && data.lastName.size() <= 160))
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 240
+        && (!('username' in data) || (data.username is string && data.username.size() <= 120))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && data.startedAt is string && data.startedAt.size() >= 1 && data.startedAt.size() <= 64
+        && (!('lastMessageAt' in data) || (data.lastMessageAt is string && data.lastMessageAt.size() <= 64))
+        && (!('lastText' in data) || (data.lastText is string && data.lastText.size() <= 1000))
+        && data.hasStartedBot is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && (!('linkedCustomerId' in data) || (data.linkedCustomerId is string && data.linkedCustomerId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBaleSendHistory(data, historyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'category', 'machines', 'recipients',
+          'captionPreview', 'totalSent', 'totalFailed', 'totalPhotos',
+          'status', 'source', 'displayOrder', 'sentAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'category', 'campaignLabel', 'machines', 'recipients',
+          'captionPreview', 'totalSent', 'totalFailed', 'totalPhotos',
+          'status', 'source', 'displayOrder', 'pinned', 'sentAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == historyId
+        && isValidId(data.ownerId)
+        && data.category in ['single_contact', 'bulk_contacts', 'channel_group', 'direct_id', 'share_wizard']
+        && (!('campaignLabel' in data) || (data.campaignLabel is string && data.campaignLabel.size() <= 120))
+        && data.machines is list && data.machines.size() <= 20 && (data.machines.size() == 0 || data.machines[0] is map)
+        && data.recipients is list && data.recipients.size() <= 50 && (data.recipients.size() == 0 || data.recipients[0] is map)
+        && data.captionPreview is string && data.captionPreview.size() <= 1500
+        && data.totalSent is number && data.totalSent >= 0 && data.totalSent <= 1000
+        && data.totalFailed is number && data.totalFailed >= 0 && data.totalFailed <= 1000
+        && data.totalPhotos is number && data.totalPhotos >= 0 && data.totalPhotos <= 500
+        && data.status in ['success', 'partial', 'failed']
+        && data.source in ['machines_list', 'bale_settings', 'share_wizard']
+        && data.displayOrder is number
+        && (!('pinned' in data) || data.pinned is bool)
+        && data.sentAt is string && data.sentAt.size() >= 1 && data.sentAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMachinePhotoBlob(data, machineId, photoId) {
+      return data.keys().hasAll(['id', 'ownerId', 'machineId', 'dataUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'machineId', 'dataUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == photoId
+        && isValidId(data.ownerId)
+        && isValidId(data.machineId) && data.machineId == machineId
+        && data.dataUrl is string && data.dataUrl.size() >= 1 && data.dataUrl.size() <= 900000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data, logId) {
+      return data.keys().hasAll(['id', 'ownerId', 'action', 'details', 'timestamp', 'user', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'machineId', 'machineModel', 'action', 'details', 'timestamp', 'user', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == logId
+        && isValidId(data.ownerId)
+        && (!('machineId' in data) || (data.machineId is string && data.machineId.size() <= 128))
+        && (!('machineModel' in data) || (data.machineModel is string && data.machineModel.size() <= 200))
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 160
+        && data.details is string && data.details.size() <= 1000
+        && data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64
+        && data.user is string && data.user.size() >= 1 && data.user.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBaleIncomingMessage(data, msgId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'updateId', 'chatId', 'senderName',
+          'text', 'messageType', 'receivedAt', 'isRead', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'updateId', 'messageId', 'chatId', 'senderName',
+          'username', 'phone', 'text', 'messageType', 'receivedAt', 'isRead',
+          'linkedSubscriberId', 'linkedCustomerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == msgId
+        && isValidId(data.ownerId)
+        && data.updateId is number && data.updateId >= 0
+        && (!('messageId' in data) || data.messageId is number)
+        && data.chatId is string && data.chatId.size() >= 1 && data.chatId.size() <= 120
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 240
+        && (!('username' in data) || (data.username is string && data.username.size() <= 120))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.messageType in ['text', 'contact', 'photo', 'document', 'other']
+        && data.receivedAt is string && data.receivedAt.size() >= 1 && data.receivedAt.size() <= 64
+        && data.isRead is bool
+        && (!('linkedSubscriberId' in data) || (data.linkedSubscriberId is string && data.linkedSubscriberId.size() <= 128))
+        && (!('linkedCustomerId' in data) || (data.linkedCustomerId is string && data.linkedCustomerId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Admins registry (read-only for client checks)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. Split User Profile (Public metadata vs Owner-Only Private PII)
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().role in ['editor', 'viewer']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if (isOwner(userId) || isAdmin())
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /private/profile {
+        allow get: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      match /private/workspace {
+        allow get: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidUserWorkspace(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    // 6. Machines Collection (Real-Time Inventory Persistence)
+    match /machines/{machineId} {
+      allow get: if isVerifiedUser() && isValidId(machineId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(machineId)
+        && isValidMachine(incoming(), machineId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(machineId)
+        && isValidMachine(incoming(), machineId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && (
+              // Action: softDeleteOrRestore (allowed regardless of statusId)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'isDeleted', 'deletedAt', 'updatedAt'
+              ]) ||
+              // Action: mediaAndShareMaintenance (allowed regardless of statusId)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'notes', 'photos', 'coverPhotoId', 'previewPhotoIds',
+                'photoDirectoryPath', 'photoDirectoryDriveId', 'driveFolderId',
+                'beforeFolderId', 'afterFolderId', 'docsFolderId',
+                'documents', 'publicShare', 'updatedAt'
+              ]) ||
+              (
+                existing().statusId != 'sold'
+                && (
+                  // Action: editMachineFormOrProfile
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'model', 'brand', 'machineType', 'statusId', 'specs', 'notes', 'sheetRowIndex',
+                    'photos', 'coverPhotoId', 'previewPhotoIds', 'photoDirectoryPath', 'photoDirectoryDriveId',
+                    'driveFolderId', 'beforeFolderId', 'afterFolderId', 'docsFolderId',
+                    'overhaulLogs', 'documents', 'publicShare', 'updatedAt'
+                  ]) ||
+                  // Action: statusTransition
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'statusId', 'statusHistory', 'soldInfo', 'specs', 'updatedAt'
+                  ])
+                )
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(machineId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /photos/{photoId} {
+        allow get: if isVerifiedUser() && isValidId(machineId) && isValidId(photoId)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(machineId)
+          && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(machineId)
+          && isValidId(photoId)
+          && isValidMachinePhotoBlob(incoming(), machineId, photoId)
+          && incoming().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/machines/$(machineId))
+          && (get(/databases/$(database)/documents/machines/$(machineId)).data.ownerId == request.auth.uid || isAdmin())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(machineId)
+          && isValidId(photoId)
+          && isValidMachinePhotoBlob(incoming(), machineId, photoId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().machineId == existing().machineId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              existing().ownerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['dataUrl', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isVerifiedUser() && isValidId(machineId) && isValidId(photoId)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 7. CRM Customers Collection (Strict PII Isolation)
+    match /customers/{customerId} {
+      allow get: if isVerifiedUser() && isValidId(customerId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(customerId)
+        && isValidCustomerLead(incoming(), customerId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(customerId)
+        && isValidCustomerLead(incoming(), customerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && (
+              // Action: updateLeadFollowUp (allowed even after won/lost)
+              incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'nextFollowUp', 'updatedAt']) ||
+              (
+                !(existing().status in ['won', 'lost'])
+                && (
+                  // Action: updateLeadStatus
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                  // Action: updateLeadDetails
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'name', 'phone', 'company', 'city', 'interestedMachineIds',
+                    'status', 'nextFollowUp', 'notes', 'updatedAt'
+                  ])
+                )
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(customerId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 8. Maintenance Reminders Collection
+    match /reminders/{reminderId} {
+      allow get: if isVerifiedUser() && isValidId(reminderId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidReminder(incoming(), reminderId)
+        && incoming().ownerId == request.auth.uid
+        && (
+          incoming().machineId == '' ||
+          exists(/databases/$(database)/documents/machines/$(incoming().machineId))
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidReminder(incoming(), reminderId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'dueDate', 'priority', 'notes', 'machineId', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(reminderId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 9. Registered Bale Bot Subscribers (Owner-scoped PII protection)
+    match /baleSubscribers/{subId} {
+      allow get: if isVerifiedUser() && isValidId(subId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(subId)
+        && isValidBaleSubscriber(incoming(), subId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(subId)
+        && isValidBaleSubscriber(incoming(), subId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'chatId', 'firstName', 'lastName', 'fullName', 'username',
+              'phone', 'startedAt', 'lastMessageAt', 'lastText', 'hasStartedBot',
+              'notes', 'linkedCustomerId', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(subId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 10. Categorized & Orderable Bale Send History (Owner-scoped PII protection)
+    match /baleSendHistory/{historyId} {
+      allow get: if isVerifiedUser() && isValidId(historyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(historyId)
+        && isValidBaleSendHistory(incoming(), historyId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(historyId)
+        && isValidBaleSendHistory(incoming(), historyId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'campaignLabel', 'displayOrder', 'pinned', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(historyId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 11. Operational Activity Log (Owner-scoped immutable audit trail)
+    match /activityLogs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidActivityLog(incoming(), logId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 12. Incoming Bale Bot Messages from Contacts (Owner-scoped PII protection)
+    match /baleMessages/{msgId} {
+      allow get: if isVerifiedUser() && isValidId(msgId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(msgId)
+        && isValidBaleIncomingMessage(incoming(), msgId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(msgId)
+        && isValidBaleIncomingMessage(incoming(), msgId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'isRead', 'linkedCustomerId', 'linkedSubscriberId', 'phone', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(msgId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

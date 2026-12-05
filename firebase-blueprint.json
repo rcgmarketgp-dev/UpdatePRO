@@ -1,0 +1,366 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public-safe user profile without PII (email/phone/address isolated in private subcollection).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "role": { "type": "string", "enum": ["owner", "editor", "viewer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Owner-only private settings and company contact/PII details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "contactPhone": { "type": "string", "maxLength": 120 },
+        "contactAddress": { "type": "string", "maxLength": 400 },
+        "companyTagline": { "type": "string", "maxLength": 300 },
+        "shareCaptionTemplate": { "type": "string", "maxLength": 2000 },
+        "emailSubjectTemplate": { "type": "string", "maxLength": 250 },
+        "spreadsheetId": { "type": "string", "maxLength": 200 },
+        "spreadsheetName": { "type": "string", "maxLength": 200 },
+        "sheetTabName": { "type": "string", "maxLength": 120 },
+        "driveRootFolderId": { "type": "string", "maxLength": 200 },
+        "driveRootFolderName": { "type": "string", "maxLength": 200 },
+        "autoBackupSchedule": { "type": "string", "enum": ["off", "daily", "weekly"] },
+        "lastBackupAt": { "type": "string", "maxLength": 64 },
+        "notificationsEnabled": { "type": "boolean" },
+        "themeMode": { "type": "string", "enum": ["light", "dark", "auto"] },
+        "colorTheme": { "type": "string", "maxLength": 40 },
+        "layoutStyle": { "type": "string", "enum": ["sidebar", "topbar-grid", "compact-table", "mobile-tabs"] },
+        "fontSize": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "density": { "type": "string", "enum": ["compact", "comfortable"] },
+        "calendar": { "type": "string", "enum": ["jalali", "gregorian"] },
+        "currency": { "type": "string", "enum": ["toman", "rial"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "UserWorkspaceConfig": {
+      "title": "UserWorkspaceConfig",
+      "description": "Owner-only custom field definitions, presets, statuses, card display settings, and brand logo.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fields": { "type": "array" },
+        "presets": { "type": "array" },
+        "statuses": { "type": "array" },
+        "cardDisplayConfig": { "type": "object" },
+        "customLogoDataUrl": { "type": "string", "maxLength": 250000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fields", "presets", "statuses", "updatedAt"]
+    },
+    "MachineRecord": {
+      "title": "MachineRecord",
+      "description": "Industrial woodworking & MDF machine inventory record persisted in real time.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sheetRowIndex": { "type": "number" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "brand": { "type": "string", "maxLength": 120 },
+        "machineType": { "type": "string", "maxLength": 120 },
+        "statusId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "specs": { "type": "object" },
+        "photos": { "type": "array" },
+        "coverPhotoId": { "type": "string", "maxLength": 160 },
+        "previewPhotoIds": { "type": "array" },
+        "photoDirectoryPath": { "type": "string", "maxLength": 500 },
+        "photoDirectoryDriveId": { "type": "string", "maxLength": 200 },
+        "driveFolderId": { "type": "string", "maxLength": 200 },
+        "beforeFolderId": { "type": "string", "maxLength": 200 },
+        "afterFolderId": { "type": "string", "maxLength": 200 },
+        "docsFolderId": { "type": "string", "maxLength": 200 },
+        "overhaulLogs": { "type": "array" },
+        "documents": { "type": "array" },
+        "statusHistory": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "soldInfo": { "type": "object" },
+        "publicShare": { "type": "object" },
+        "isDeleted": { "type": "boolean" },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "model",
+        "brand",
+        "machineType",
+        "statusId",
+        "specs",
+        "photos",
+        "overhaulLogs",
+        "documents",
+        "statusHistory",
+        "notes",
+        "isDeleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerLeadRecord": {
+      "title": "CustomerLeadRecord",
+      "description": "CRM customer lead record with strict owner-scoped PII isolation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "company": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 100 },
+        "interestedMachineIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["new", "negotiating", "quoted", "won", "lost"] },
+        "nextFollowUp": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "phone",
+        "interestedMachineIds",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReminderRecord": {
+      "title": "ReminderRecord",
+      "description": "Machine maintenance and workshop follow-up reminder.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "machineId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "dueDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "completed": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "machineId",
+        "title",
+        "dueDate",
+        "completed",
+        "priority",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BaleSubscriberRecord": {
+      "title": "BaleSubscriberRecord",
+      "description": "Registered contact/subscriber who started or interacted with the Bale bot, with phone number and messaging tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "lastName": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "username": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "lastMessageAt": { "type": "string", "maxLength": 64 },
+        "lastText": { "type": "string", "maxLength": 1000 },
+        "hasStartedBot": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "linkedCustomerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "chatId",
+        "firstName",
+        "fullName",
+        "startedAt",
+        "hasStartedBot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BaleSendHistoryRecord": {
+      "title": "BaleSendHistoryRecord",
+      "description": "Categorized & orderable Bale dispatch history log storing machine snapshots, recipient statuses, and display ordering.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": ["single_contact", "bulk_contacts", "channel_group", "direct_id", "share_wizard"]
+        },
+        "campaignLabel": { "type": "string", "maxLength": 120 },
+        "machines": { "type": "array" },
+        "recipients": { "type": "array" },
+        "captionPreview": { "type": "string", "maxLength": 1500 },
+        "totalSent": { "type": "number" },
+        "totalFailed": { "type": "number" },
+        "totalPhotos": { "type": "number" },
+        "status": { "type": "string", "enum": ["success", "partial", "failed"] },
+        "source": { "type": "string", "enum": ["machines_list", "bale_settings", "share_wizard"] },
+        "displayOrder": { "type": "number" },
+        "pinned": { "type": "boolean" },
+        "sentAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "category",
+        "machines",
+        "recipients",
+        "captionPreview",
+        "totalSent",
+        "totalFailed",
+        "totalPhotos",
+        "status",
+        "source",
+        "displayOrder",
+        "sentAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MachinePhotoBlobRecord": {
+      "title": "MachinePhotoBlobRecord",
+      "description": "Compressed inline photo data URL stored per photo for full cross-device restoration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "machineId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataUrl": { "type": "string", "minLength": 1, "maxLength": 900000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "machineId", "dataUrl", "createdAt", "updatedAt"]
+    },
+    "ActivityLogRecord": {
+      "title": "ActivityLogRecord",
+      "description": "Owner-scoped operational activity history entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "machineId": { "type": "string", "maxLength": 128 },
+        "machineModel": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "timestamp": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "user": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "action", "details", "timestamp", "user", "createdAt", "updatedAt"]
+    },
+    "BaleIncomingMessageRecord": {
+      "title": "BaleIncomingMessageRecord",
+      "description": "Incoming message received from a contact in the Bale bot, scoped strictly to ownerId.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updateId": { "type": "number" },
+        "messageId": { "type": "number" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "username": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "messageType": { "type": "string", "enum": ["text", "contact", "photo", "document", "other"] },
+        "receivedAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "isRead": { "type": "boolean" },
+        "linkedSubscriberId": { "type": "string", "maxLength": 128 },
+        "linkedCustomerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "updateId",
+        "chatId",
+        "senderName",
+        "text",
+        "messageType",
+        "receivedAt",
+        "isRead",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public-safe user profile documents."
+    },
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Owner-only private company contact & workspace configuration."
+    },
+    "/users/{userId}/private/workspace": {
+      "schema": { "$ref": "#/entities/UserWorkspaceConfig" },
+      "description": "Owner-only custom fields, presets, statuses, card display config, and logo."
+    },
+    "/machines/{machineId}": {
+      "schema": { "$ref": "#/entities/MachineRecord" },
+      "description": "Real-time industrial machine inventory documents owned by userId."
+    },
+    "/machines/{machineId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/MachinePhotoBlobRecord" },
+      "description": "Compressed inline photo blobs owned by ownerId for cross-device hydration."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerLeadRecord" },
+      "description": "Real-time CRM customer leads scoped strictly to ownerId."
+    },
+    "/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderRecord" },
+      "description": "Real-time maintenance reminders linked to machines and ownerId."
+    },
+    "/baleSubscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/BaleSubscriberRecord" },
+      "description": "Real-time registered Bale bot subscribers and phone contacts scoped strictly to ownerId."
+    },
+    "/baleSendHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/BaleSendHistoryRecord" },
+      "description": "Real-time categorized and sortable Bale send history scoped strictly to ownerId."
+    },
+    "/baleMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/BaleIncomingMessageRecord" },
+      "description": "Real-time incoming Bale bot messages sent by contacts, scoped strictly to ownerId."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLogRecord" },
+      "description": "Real-time activity history entries scoped strictly to ownerId."
+    }
+  }
+}
